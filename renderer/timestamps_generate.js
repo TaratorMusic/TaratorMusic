@@ -208,10 +208,14 @@ function pickLinetimeProvider(binaryId, method, caps) {
 const LINETIME_CTC_CONFIDENCE_PATTERN = /\[ctc\] Line (\d+): \[[\d.]+ - [\d.]+\] conf=([\d.]+)/;
 
 // A forced alignment whose lines sit at or below this confidence was not
-// placed, it was spread. Measured against the reference timings on the test
-// set, the songs that land within a second of them score 0.40 and up, the ones
-// that do not score 0.35 and below.
-const LINETIME_MIN_CTC_CONFIDENCE = 0.35;
+// placed, it was spread.
+//
+// Measured over fifteen songs whose reference timings are known to be right,
+// the spread ones sit at 0.272, 0.285 and 0.287, and the placed ones start at
+// 0.338. 0.31 is the middle of that gap. 0.35, the value before, sat above
+// it and refused a song that lands 93% of its lines within a second of the
+// reference.
+const LINETIME_MIN_CTC_CONFIDENCE = 0.31;
 
 function parseCtcConfidences(stderr) {
 	const out = [];
@@ -228,6 +232,19 @@ function medianCtcConfidence(stderr) {
 	if (!values.length) return null;
 	const mid = Math.floor(values.length / 2);
 	return values.length % 2 ? values[mid] : (values[mid - 1] + values[mid]) / 2;
+}
+
+// The aligner says how many of the lines it was asked to place it actually
+// placed: "[ctc] Placed 12 of 21 lines". A line the model has no vocabulary
+// for is not placed at all, it is spread evenly over the gap it was given, so
+// a count below the total means the result is not a placement.
+const LINETIME_CTC_PLACED_PATTERN = /\[ctc\] Placed (\d+) of (\d+) lines/;
+
+function placedCtcLines(stderr) {
+	if (!stderr) return null;
+	const match = LINETIME_CTC_PLACED_PATTERN.exec(stderr);
+	if (!match) return null;
+	return { placed: Number(match[1]), total: Number(match[2]) };
 }
 
 function runSoundDetectOnce(binaryPath, args, env, task) {
@@ -579,6 +596,24 @@ if (libDirs && process.platform !== "win32") {
 		// staging them would put every line seconds or minutes out. Method C
 		// keeps the Whisper timing for the lines the alignment was unsure about,
 		// so there a low confidence is expected and the result is still good.
+		// When the aligner placed fewer lines than it was asked to, the model has
+		// no vocabulary for the rest of them and those lines were spread
+		// evenly instead of being aligned. A Japanese song does this: the model
+		// has no Japanese in it, so every Japanese line is spread, and the
+		// median confidence stays high because the English lines carry it.
+		const placement = placedCtcLines(stderr);
+		if (alignerMethod === "a" && placement && placement.placed < placement.total) {
+			logChange("warn", "Linetime run refused: the alignment did not place every line.\n"
+				+ "placed " + placement.placed + " of " + placement.total + " lines\n"
+				+ "binary: " + getLinetimePath("binary", effective.binary)
+				+ "\nmethod: " + method);
+			return await bail("The aligner could not place every line of these lyrics (it placed "
+				+ placement.placed + " of " + placement.total + "). That means the alignment model "
+				+ "has no vocabulary for the language of the song, so the rest of the lines were "
+				+ "spread evenly instead of being timed. Nothing was saved. Use \"Auto-generate + "
+				+ "fix my lyrics\" instead, which times the song with Whisper.");
+		}
+
 		const confidence = medianCtcConfidence(stderr);
 		if (alignerMethod === "a" && confidence !== null && confidence < LINETIME_MIN_CTC_CONFIDENCE) {
 			logChange("warn", "Linetime run refused: the alignment was not confident.\n"
