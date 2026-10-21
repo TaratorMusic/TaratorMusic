@@ -591,11 +591,6 @@ if (libDirs && process.platform !== "win32") {
 		const stderr = await runSoundDetect(args, env, task, method);
 		task.complete();
 
-		// Method A's timestamps are the forced alignment's own, so a low
-		// confidence means the times are a spread rather than a placement and
-		// staging them would put every line seconds or minutes out. Method C
-		// keeps the Whisper timing for the lines the alignment was unsure about,
-		// so there a low confidence is expected and the result is still good.
 		// When the aligner placed fewer lines than it was asked to, the model has
 		// no vocabulary for the rest of them and those lines were spread
 		// evenly instead of being aligned. A Japanese song does this: the model
@@ -614,6 +609,11 @@ if (libDirs && process.platform !== "win32") {
 				+ "fix my lyrics\" instead, which times the song with Whisper.");
 		}
 
+		// Method A's timestamps are the forced alignment's own, so a low
+		// confidence means the times are a spread rather than a placement and
+		// staging them would put every line seconds or minutes out. Method C
+		// keeps the Whisper timing for the lines the alignment was unsure about,
+		// so there a low confidence is expected and the result is still good.
 		const confidence = medianCtcConfidence(stderr);
 		if (alignerMethod === "a" && confidence !== null && confidence < LINETIME_MIN_CTC_CONFIDENCE) {
 			logChange("warn", "Linetime run refused: the alignment was not confident.\n"
