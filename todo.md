@@ -2,6 +2,8 @@
 
 -   Sidebar revamp
 -   Aligner doesnt work, bugged
+-   Bug: searching in youtube sometimes returns less than 4 (set number) results
+-   Bug: Not interested songs still show up in youtube search. There should be a section in settings to list and toggle not interested songs.
 
 -   Add settings modal to the my music search bar. Toggle searching by artist, genre, language, file name, and add lyrics. Add amount of songs to search there too. Move the enter button to the left of the amount of songs to search div. Move page mode scroll mode toggler to that div. 
 
@@ -9,7 +11,6 @@
 -   UI Revamp. Draw every window and prepare them for every future update. Playlists tab should get a revamp, along with every modal
 -   auto form playlist from artist-genre-language
 -   Most Listened Playlist and other playlist data in Statistics
--   Search bar in the settings
 
 -   What happens when you close the download modal by the X button while downloading?
 -   - Just add a cancel button instead.

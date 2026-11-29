@@ -1298,6 +1298,34 @@ input:checked + .slider:before {
 	box-shadow: 0 0 10px rgba(255, 204, 0, 0.3);
 }
 
+.settings-tab-btn.has-matches {
+	border-color: #ffcc00;
+	color: #ffcc00;
+}
+
+.settings-search-input {
+	width: 190px;
+	max-width: 100%;
+	padding: 7px 12px;
+	background-color: rgba(0, 0, 0, 0.5);
+	border: 1px solid rgba(255, 255, 255, 0.25);
+	border-radius: 999px;
+	color: white;
+	font-size: 12px;
+	height: auto !important;
+}
+
+.settings-search-input:focus {
+	outline: none;
+	border-color: #ffcc00;
+}
+
+.settings-search-status {
+	font-size: 11px;
+	color: #ffcc00;
+	letter-spacing: 0.04em;
+}
+
 .settings-tab-panel {
 	display: flex;
 	flex-direction: column;
@@ -1309,6 +1337,10 @@ input:checked + .slider:before {
 
 .settings-tab-panel.hidden,
 .package-panel.hidden {
+	display: none;
+}
+
+#settings-content .settings-tab-panel .hidden {
 	display: none;
 }
 

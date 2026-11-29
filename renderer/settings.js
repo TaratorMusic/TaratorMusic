@@ -260,6 +260,48 @@ function changeLogLevel(level) {
 	window.location.reload();
 }
 
+function getSettingsItems(panel) {
+	const items = [];
+	for (const child of panel.children) {
+		if (child.tagName == "H1" || child.tagName == "H2") continue;
+		if (child.classList.contains("keybinds-grid")) {
+			items.push(...child.children);
+			continue;
+		}
+		items.push(child);
+	}
+	return items;
+}
+
+function applySettingsSearch() {
+	const input = document.getElementById("settingsSearchInput");
+	const status = document.getElementById("settingsSearchStatus");
+	if (!input || !status) return;
+
+	const query = input.value.trim().toLowerCase();
+	let total = 0;
+
+	document.querySelectorAll(".settings-tab-btn").forEach(button => {
+		const panel = document.getElementById("settings-tab-" + button.dataset.settingsTab);
+		if (!panel) return;
+
+		let panelMatches = 0;
+		for (const item of getSettingsItems(panel)) {
+			const text = (item.innerText || "").toLowerCase();
+			const matched = !query || text.includes(query);
+			item.classList.toggle("hidden", !matched);
+			if (matched && query) panelMatches++;
+		}
+
+		total += panelMatches;
+		button.classList.toggle("has-matches", !!query && panelMatches > 0);
+		button.title = query && panelMatches > 0 ? `${panelMatches} match${panelMatches == 1 ? "" : "es"}` : "";
+	});
+
+	status.innerText = query ? (total > 0 ? `${total} match${total == 1 ? "" : "es"}` : "No matches") : "";
+	status.classList.toggle("hidden", !query);
+}
+
 function switchSettingsTab(name) {
 	document.querySelectorAll(".settings-tab-btn").forEach(btn => {
 		if (btn.dataset.settingsTab == name) btn.classList.add("active");
@@ -286,3 +328,4 @@ function switchPackageTab(name) {
 
 switchSettingsTab("keybinds");
 switchPackageTab("ytdlp");
+document.getElementById("settingsSearchInput").addEventListener("input", applySettingsSearch);
