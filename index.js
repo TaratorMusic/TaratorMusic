@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, ipcMain, clipboard } = require("electron");
+const { app, BrowserWindow, Menu, ipcMain, clipboard, session } = require("electron");
 const { autoUpdater } = require("electron-updater");
 const path = require("path");
 const fs = require("fs");
@@ -19,6 +19,20 @@ app.setPath("cache", path.join(appDir, "cache"));
 
 autoUpdater.autoDownload = false;
 autoUpdater.autoInstallOnAppQuit = false;
+
+session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
+	try {
+		callback({
+			responseHeaders: {
+				...details.responseHeaders,
+				"Content-Security-Policy": ["script-src 'self'; object-src 'none'"],
+			},
+		});
+	} catch (err) {
+		console.error(err);
+		callback({ responseHeaders: details.responseHeaders });
+	}
+});
 
 let mainWindow;
 let miniPlayer;
