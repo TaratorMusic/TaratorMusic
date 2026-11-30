@@ -51,7 +51,11 @@ async function setPhoneSync(options) {
 	if (path.dirname(binary) != path.resolve(processDir, "bin") || !fs.statSync(binary).isFile() || fs.statSync(binary).size == 0) throw new Error("Phone sync binary is unavailable. Run npm run gobuild.");
 	const dataFolder = fs.realpathSync(appDir);
 	const args = ["--data", dataFolder, "--page", page.href];
-	if (localWeb) args.push("--dev-web", path.join(processDir, "web"));
+	if (localWeb) {
+		const webFolder = path.resolve(processDir, "..", "taratormusic.github.io");
+		if (!fs.existsSync(path.join(webFolder, "index.html"))) throw new Error("Local webapp not found. Expected the taratormusic.github.io checkout beside this project at " + webFolder + ".");
+		args.push("--dev-web", webFolder);
+	}
 	const child = spawnSyncServer(binary, args, { windowsHide: true, stdio: ["pipe", "pipe", "pipe"], cwd: dataFolder });
 	phoneSyncProcess = child;
 	return await new Promise((resolve, reject) => {

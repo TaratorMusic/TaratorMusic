@@ -292,6 +292,10 @@ func initialiseSettingsDatabase() error {
 		}
 	}
 
+	if _, err := database.Exec("UPDATE settings SET offlineSyncPage = 'https://taratormusic.github.io/' WHERE offlineSyncPage = 'https://ryryguy2.github.io/TaratorMusic/';"); err != nil {
+		return fmt.Errorf("failed to move the phone sync page off the test site: %w", err)
+	}
+
 	if err := database.QueryRow("SELECT COUNT(*) FROM statistics").Scan(&count); err != nil {
 		return fmt.Errorf("failed to count statistics rows: %w", err)
 	}

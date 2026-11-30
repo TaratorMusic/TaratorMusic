@@ -41,9 +41,9 @@ Github Actions to protect code quality and automatically roll out builds
 
 ## Offline phone sync
 
-Enable **Settings > Phone sync** to pair the phone app in [web/](web/README.md). It copies selected music over home Wi-Fi and keeps verified copies for offline playback. Sharing is off by default.
+Enable **Settings > Phone sync** to pair the phone app at [taratormusic.github.io](https://taratormusic.github.io/). It copies selected music over home Wi-Fi and keeps verified copies for offline playback. Sharing is off by default.
 
-The [phone sync guide and test checklist](web/README.md) cover GitHub Pages, iPhone and Android certificate installation, repeat syncing, and car controls. Physical phones, macOS/Linux desktop runtime, Bluetooth, CarPlay, and Android Auto still need the manual checks listed there.
+The [phone sync guide and test checklist](https://github.com/TaratorMusic/taratormusic.github.io#readme) cover GitHub Pages, iPhone and Android certificate installation, repeat syncing, and car controls. Physical phones, macOS/Linux desktop runtime, Bluetooth, CarPlay, and Android Auto still need the manual checks listed there.
 
 ## How to develop:
 

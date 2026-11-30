@@ -11,6 +11,27 @@ import (
 	"testing"
 )
 
+func developmentWebapp(t *testing.T) string {
+	t.Helper()
+	folder := t.TempDir()
+	pages := map[string]string{"index.html": "<title>TaratorMusic</title>", "app.js": "const app = 1;\n"}
+	for name, content := range pages {
+		if err := os.WriteFile(filepath.Join(folder, name), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, name := range []string{"play.svg", "pause.svg", "next.svg", "previous.svg", "settings.svg", "queue.svg", "refresh.svg"} {
+		data, err := os.ReadFile(filepath.Join("..", "..", "assets", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(folder, name), data, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return folder
+}
+
 func TestDevelopmentPairingAndTransfers(t *testing.T) {
 	s := testServer(t)
 	makeLibrary(t, s)
@@ -18,7 +39,8 @@ func TestDevelopmentPairingAndTransfers(t *testing.T) {
 	defer server.Close()
 	s.origin = "http://" + server.Listener.Addr().String()
 	s.pageURL = s.origin + "/"
-	handler, err := s.developmentHandler(filepath.Join("..", "..", "web"))
+	folder := developmentWebapp(t)
+	handler, err := s.developmentHandler(folder)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,7 +77,7 @@ func TestDevelopmentPairingAndTransfers(t *testing.T) {
 		t.Fatal("local webapp script did not load", status)
 	}
 	for _, name := range []string{"play.svg", "pause.svg", "next.svg", "previous.svg", "settings.svg", "queue.svg", "refresh.svg"} {
-		original, err := os.ReadFile(filepath.Join("..", "..", "assets", name))
+		original, err := os.ReadFile(filepath.Join(folder, name))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -89,7 +111,7 @@ func TestDevelopmentBoundaries(t *testing.T) {
 	s := testServer(t)
 	s.origin = "http://127.0.0.1:8080"
 	s.pageURL = s.origin + "/"
-	folder := filepath.Join("..", "..", "web")
+	folder := developmentWebapp(t)
 	handler, err := s.developmentHandler(folder)
 	if err != nil {
 		t.Fatal(err)
