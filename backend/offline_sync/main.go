@@ -26,6 +26,8 @@ type savedState struct {
 	Tokens []string `json:"tokens"`
 }
 
+const defaultPage = "https://taratormusic.github.io/"
+
 type syncServer struct {
 	data, origin, pageURL string
 	state                 savedState
@@ -38,29 +40,19 @@ type syncServer struct {
 	certMu                sync.Mutex
 	cert                  *tls.Certificate
 	certAddresses         string
-	httpsPort, setupPort  string
-	development           bool
+	httpsPort             string
 }
 
 func main() {
 	data := flag.String("data", "", "TaratorMusic writable data directory")
-	page := flag.String("page", "", "HTTPS phone app URL")
-	devWeb := flag.String("dev-web", "", "Serve the local webapp and API over loopback HTTP for development")
+	page := flag.String("page", defaultPage, "HTTPS phone app URL")
 	flag.Parse()
 	parsed, err := url.Parse(*page)
-	if *data == "" || err != nil || (parsed.Scheme != "https" && !(*devWeb != "" && parsed.Scheme == "http")) || parsed.Host == "" || parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" {
-		fmt.Fprintln(os.Stderr, "usage: offline_sync --data <data directory> --page <HTTPS phone app URL>")
+	if *data == "" || err != nil || parsed.Scheme != "https" || parsed.Host == "" || parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" {
+		fmt.Fprintln(os.Stderr, "usage: offline_sync --data <data directory> [--page <HTTPS phone app URL>]")
 		os.Exit(1)
 	}
-	s := &syncServer{data: *data, origin: parsed.Scheme + "://" + parsed.Host, pageURL: parsed.String(), httpsPort: "8443", setupPort: "8444", development: *devWeb != ""}
-	handler := s.apiHandler()
-	if s.development {
-		handler, err = s.developmentHandler(*devWeb)
-		if err != nil {
-			fmt.Fprintln(os.Stderr, err)
-			os.Exit(1)
-		}
-	}
+	s := &syncServer{data: *data, origin: parsed.Scheme + "://" + parsed.Host, pageURL: parsed.String(), httpsPort: "8443"}
 	if err := s.loadState(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
@@ -69,40 +61,18 @@ func main() {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
-	api := &http.Server{Handler: handler, ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 15 * time.Second, IdleTimeout: time.Minute, ErrorLog: log.New(io.Discard, "", 0)}
-	var bootstrap *http.Server
-	if s.development {
-		port := parsed.Port()
-		if port == "" {
-			port = "80"
-		}
-		local, err := net.Listen("tcp4", net.JoinHostPort("127.0.0.1", port))
-		if err != nil {
-			fmt.Fprintln(os.Stderr, err)
-			os.Exit(1)
-		}
-		go func() { reportServeError(api.Serve(local)) }()
-	} else {
-		if _, err := s.certificate(lanIPs()); err != nil {
-			fmt.Fprintln(os.Stderr, err)
-			os.Exit(1)
-		}
-		secure, err := net.Listen("tcp4", ":"+s.httpsPort)
-		if err != nil {
-			fmt.Fprintln(os.Stderr, err)
-			os.Exit(1)
-		}
-		setup, err := net.Listen("tcp4", ":"+s.setupPort)
-		if err != nil {
-			secure.Close()
-			fmt.Fprintln(os.Stderr, err)
-			os.Exit(1)
-		}
-		tlsConfig := &tls.Config{MinVersion: tls.VersionTLS12, GetCertificate: func(*tls.ClientHelloInfo) (*tls.Certificate, error) { return s.certificate(lanIPs()) }}
-		bootstrap = &http.Server{Handler: s.setupHandler(), ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 20 * time.Second, IdleTimeout: time.Minute}
-		go func() { reportServeError(api.Serve(tls.NewListener(secure, tlsConfig))) }()
-		go func() { reportServeError(bootstrap.Serve(setup)) }()
+	api := &http.Server{Handler: s.apiHandler(), ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 15 * time.Second, IdleTimeout: time.Minute, ErrorLog: log.New(io.Discard, "", 0)}
+	if _, err := s.certificate(serverAddresses()); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
 	}
+	secure, err := net.Listen("tcp4", ":"+s.httpsPort)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	tlsConfig := &tls.Config{MinVersion: tls.VersionTLS12, GetCertificate: func(*tls.ClientHelloInfo) (*tls.Certificate, error) { return s.certificate(serverAddresses()) }}
+	go func() { reportServeError(api.Serve(tls.NewListener(secure, tlsConfig))) }()
 	s.status()
 	scanner := bufio.NewScanner(os.Stdin)
 	for scanner.Scan() {
@@ -125,9 +95,6 @@ func main() {
 		s.status()
 	}
 	api.Close()
-	if bootstrap != nil {
-		bootstrap.Close()
-	}
 }
 
 func reportServeError(err error) {
@@ -176,21 +143,20 @@ func (s *syncServer) status() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	addresses := []map[string]string{}
-	if s.development {
-		addresses = append(addresses, map[string]string{"server": s.origin})
-	} else {
-		for _, ip := range lanIPs() {
-			if ip == "127.0.0.1" {
-				continue
-			}
-			addresses = append(addresses, map[string]string{"server": "https://" + net.JoinHostPort(ip, s.httpsPort), "setup": "http://" + net.JoinHostPort(ip, s.setupPort)})
+	link := ""
+	codeAvailable := s.code != "" && time.Now().Before(s.codeExpires)
+	for _, ip := range serverAddresses() {
+		server := "https://" + net.JoinHostPort(ip, s.httpsPort)
+		addresses = append(addresses, map[string]string{"server": server})
+		if link == "" && codeAvailable {
+			link = s.pageURL + "#connect?server=" + url.QueryEscape(server) + "&code=" + s.code
 		}
 	}
 	s.outputMu.Lock()
 	defer s.outputMu.Unlock()
 	json.NewEncoder(os.Stdout).Encode(map[string]interface{}{
-		"enabled": true, "addresses": addresses, "code": s.code, "expires": s.codeExpires,
-		"paired": len(s.state.Tokens), "fingerprint": s.fingerprint(), "page": s.pageURL, "local": s.development,
+		"enabled": true, "addresses": addresses, "link": link, "code": s.code, "expires": s.codeExpires,
+		"paired": len(s.state.Tokens), "fingerprint": s.fingerprint(), "page": s.pageURL,
 	})
 }
 
@@ -218,6 +184,12 @@ func (s *syncServer) apiHandler() http.Handler {
 		if r.Method == http.MethodOptions {
 			w.WriteHeader(http.StatusNoContent)
 			return
+		}
+		if r.URL.Path == "/setup" || r.URL.Path == "/ca.crt" || r.URL.Path == "/ca.mobileconfig" {
+			if r.Method == http.MethodGet || r.Method == http.MethodHead {
+				s.setup(w, r)
+				return
+			}
 		}
 		if r.URL.Path == "/api/pair" && r.Method == http.MethodPost {
 			s.pair(w, r)

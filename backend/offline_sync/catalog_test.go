@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -150,24 +151,32 @@ func TestCatalogVersionsAndRange(t *testing.T) {
 
 func TestSetupDoesNotExposeLibraryOrKey(t *testing.T) {
 	s := testServer(t)
-	for _, path := range []string{"/api/test", "/config/offline-sync/state.json", "/ca.key"} {
-		r := httptest.NewRequest("GET", "http://192.168.1.1:8444"+path, nil)
+	token := pairDevice(t, s)
+	for _, path := range []string{"/config/offline-sync/state.json", "/ca.key"} {
+		r := httptest.NewRequest("GET", "https://192.168.1.1:8443"+path, nil)
 		r.RemoteAddr = "192.168.1.2:1234"
+		r.Header.Set("Authorization", "Bearer "+token)
 		w := httptest.NewRecorder()
-		s.setupHandler().ServeHTTP(w, r)
+		s.apiHandler().ServeHTTP(w, r)
 		if w.Code != 404 {
-			t.Fatal("setup exposed private content")
+			t.Fatal("setup exposed private content", path, w.Code)
 		}
 	}
-	for _, path := range []string{"/", "/ca.crt", "/ca.mobileconfig"} {
-		r := httptest.NewRequest("GET", "http://192.168.1.1:8444"+path, nil)
+	for _, path := range []string{"/setup", "/ca.crt", "/ca.mobileconfig"} {
+		r := httptest.NewRequest("GET", "https://192.168.1.1:8443"+path, nil)
 		r.RemoteAddr = "192.168.1.2:1234"
 		r.Header.Set("User-Agent", "iPhone")
 		w := httptest.NewRecorder()
-		s.setupHandler().ServeHTTP(w, r)
+		s.apiHandler().ServeHTTP(w, r)
 		body, _ := io.ReadAll(w.Result().Body)
 		if w.Code != 200 || len(body) == 0 {
-			t.Fatal("setup missing", path)
+			t.Fatal("setup missing", path, w.Code)
 		}
+		if path == "/setup" && !strings.Contains(string(body), s.fingerprint()) {
+			t.Fatal("setup page does not show the fingerprint")
+		}
+	}
+	if w := request(s, "GET", "/api/test", "", "", s.origin); w.Code != 401 {
+		t.Fatal("unpaired read through the setup route", w.Code)
 	}
 }

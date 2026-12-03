@@ -45,18 +45,11 @@ async function setPhoneSync(options) {
 	phoneSyncStatus = { enabled: false };
 	if (!options.enabled) return phoneSyncStatus;
 	const page = new URL(options.page);
-	const localWeb = isDev && page.protocol == "http:" && page.hostname == "127.0.0.1" && page.pathname == "/" && page.port != "0";
-	if ((!localWeb && page.protocol != "https:") || page.username || page.password || page.search || page.hash) throw new Error("Enter an HTTPS phone app URL. In development, http://127.0.0.1:8080/ also supports local pairing and transfers.");
+	if (page.protocol != "https:" || page.username || page.password || page.search || page.hash) throw new Error("Enter the webapp HTTPS address.");
 	const binary = path.resolve(options.binary);
 	if (path.dirname(binary) != path.resolve(processDir, "bin") || !fs.statSync(binary).isFile() || fs.statSync(binary).size == 0) throw new Error("Phone sync binary is unavailable. Run npm run gobuild.");
 	const dataFolder = fs.realpathSync(appDir);
-	const args = ["--data", dataFolder, "--page", page.href];
-	if (localWeb) {
-		const webFolder = path.resolve(processDir, "..", "taratormusic.github.io");
-		if (!fs.existsSync(path.join(webFolder, "index.html"))) throw new Error("Local webapp not found. Expected the taratormusic.github.io checkout beside this project at " + webFolder + ".");
-		args.push("--dev-web", webFolder);
-	}
-	const child = spawnSyncServer(binary, args, { windowsHide: true, stdio: ["pipe", "pipe", "pipe"], cwd: dataFolder });
+	const child = spawnSyncServer(binary, ["--data", dataFolder, "--page", page.href], { windowsHide: true, stdio: ["pipe", "pipe", "pipe"], cwd: dataFolder });
 	phoneSyncProcess = child;
 	return await new Promise((resolve, reject) => {
 		const timeout = setTimeout(() => {
@@ -135,7 +128,7 @@ function createWindow() {
 		webPreferences: {
 			contextIsolation: false,
 			nodeIntegration: true,
-			additionalArguments: ["Content-Security-Policy", "script-src 'self'", ...(isDev ? ["--tarator-development"] : [])],
+			additionalArguments: ["Content-Security-Policy", "script-src 'self'"],
 		},
 	});
 

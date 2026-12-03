@@ -46,17 +46,61 @@ func createCA() ([]byte, []byte, error) {
 		pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: keyDER}), err
 }
 
-func lanIPs() []string {
-	ips := []string{"127.0.0.1"}
+func privateAddresses() []string {
+	found := []string{}
 	addresses, _ := net.InterfaceAddrs()
 	for _, address := range addresses {
 		ip, _, err := net.ParseCIDR(address.String())
-		if err == nil && ip.To4() != nil && ip.IsPrivate() {
-			ips = append(ips, ip.String())
+		if err == nil && ip.To4() != nil && ip.IsPrivate() && !ip.IsLoopback() && !strings.HasPrefix(ip.String(), "169.254.") {
+			found = append(found, ip.String())
 		}
 	}
-	sort.Strings(ips)
-	return ips
+	sort.Strings(found)
+	return found
+}
+
+func tunnelInterface(ip string) bool {
+	interfaces, _ := net.Interfaces()
+	for _, iface := range interfaces {
+		addresses, _ := iface.Addrs()
+		for _, address := range addresses {
+			if strings.SplitN(address.String(), "/", 2)[0] != ip {
+				continue
+			}
+			name := strings.ToLower(iface.Name)
+			for _, prefix := range []string{"tun", "tap", "wg", "utun", "ppp", "ipsec", "nordlynx", "tailscale"} {
+				if strings.HasPrefix(name, prefix) {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
+func serverAddresses() []string {
+	private := privateAddresses()
+	preferred := ""
+	if connection, err := net.Dial("udp4", "192.0.2.1:9"); err == nil {
+		defer connection.Close()
+		if address, ok := connection.LocalAddr().(*net.UDPAddr); ok {
+			preferred = address.IP.String()
+		}
+	}
+	for _, ip := range append([]string{preferred}, private...) {
+		if ip == "" || tunnelInterface(ip) {
+			continue
+		}
+		for _, candidate := range private {
+			if candidate == ip {
+				return []string{ip}
+			}
+		}
+	}
+	if len(private) > 0 {
+		return private[:1]
+	}
+	return nil
 }
 
 func (s *syncServer) certificate(ips []string) (*tls.Certificate, error) {

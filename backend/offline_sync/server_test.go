@@ -5,6 +5,7 @@ import (
 	"crypto/x509"
 	"encoding/json"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -48,6 +49,19 @@ func pairDevice(t *testing.T, s *syncServer) string {
 		t.Fatal("missing token", err)
 	}
 	return result.Token
+}
+
+func TestServerAddressIsSinglePrivateIPv4(t *testing.T) {
+	addresses := serverAddresses()
+	if len(addresses) > 1 {
+		t.Fatal("more than one server address", addresses)
+	}
+	for _, address := range addresses {
+		ip := net.ParseIP(address)
+		if ip == nil || ip.To4() == nil || !ip.IsPrivate() || ip.IsLoopback() {
+			t.Fatal("not a private IPv4 address", address)
+		}
+	}
 }
 
 func TestPairingAndAccess(t *testing.T) {

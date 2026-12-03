@@ -435,19 +435,18 @@
 							<label class="switch"><input type="checkbox" id="offlineSyncToggle" onchange="toggleOfflineSync()" /><span class="slider round"></span></label>
 						</div>
 						<h5>Paired phones can read your music. Keep TaratorMusic open while syncing.</h5>
-						<label for="offlineSyncPage">Webapp address</label>
-						<div class="offline-sync-copy-row"><input id="offlineSyncPage" type="url" placeholder="Paste the address of the webapp you open in your browser" /><button onclick="copyOfflineSyncValue('offlineSyncPage', this)">Copy</button></div>
-						<h5>Copy this from the browser's address bar. On the webapp, this is shown in setup step 1. Turn sharing off before changing it.</h5>
-						<details id="offlineSyncLocalTesting" hidden><summary>Testing on this PC?</summary><button id="offlineSyncLocalPreset" onclick="useLocalOfflineSync()">Use local PC testing</button><h5>Local PC testing uses http://127.0.0.1:8080/ with npm start. Enable sharing, then open that address in your browser. No certificate setup is needed for this mode.</h5></details>
-						<p id="offlineSyncInfo" class="offline-sync-state" role="status" aria-live="polite">Sharing is off. Enter your webapp address, then enable sharing above.</p>
+						<p id="offlineSyncInfo" class="offline-sync-state" role="status" aria-live="polite">Sharing is off. Turn it on to pair the phone app at taratormusic.github.io.</p>
 						<div id="offlineSyncDetails" hidden>
-							<div class="offline-sync-code-card"><label for="offlineSyncCode">Pairing code</label><div class="offline-sync-copy-row"><input id="offlineSyncCode" readonly placeholder="Request a new code" /><button id="offlineSyncCopyCode" onclick="copyOfflineSyncValue('offlineSyncCode', this)">Copy code</button><button onclick="refreshOfflineSync('new-code')">New pairing code</button></div><h5 id="offlineSyncCodeExpiry"></h5></div>
-							<label for="offlineSyncNetwork">Desktop address</label><div class="offline-sync-copy-row"><select id="offlineSyncNetwork" onchange="updateOfflineSyncAddress()"></select><button id="offlineSyncCopyAddress" onclick="copyOfflineSyncValue('offlineSyncNetwork', this)">Copy address</button></div>
-							<h5>Paste this into step 2 of the webapp. If several addresses appear, choose the one for your home Wi-Fi.</h5>
-							<div id="offlineSyncCertificate"><label for="offlineSyncSetup">Certificate setup address</label><div class="offline-sync-copy-row"><input id="offlineSyncSetup" readonly /><button onclick="copyOfflineSyncValue('offlineSyncSetup', this)">Copy setup link</button></div><h5>Open this on the device you want to pair. Install and trust the certificate there, then return to the webapp.</h5><details><summary>Certificate fingerprint to compare</summary><input id="offlineSyncFingerprint" readonly aria-label="Certificate SHA-256 fingerprint" /></details></div>
-							<button onclick="refreshOfflineSync('status')">Refresh addresses</button>
+							<div class="offline-sync-code-card"><label for="offlineSyncLink">Pairing link</label><div class="offline-sync-copy-row"><input id="offlineSyncLink" readonly placeholder="Turn sharing on to get a pairing link" /><button id="offlineSyncCopyLink" onclick="copyOfflineSyncValue('offlineSyncLink', this)">Copy link</button><button onclick="refreshOfflineSync('new-code')">New pairing code</button></div><h5 id="offlineSyncCodeExpiry"></h5><h5>Paste it into the phone app. It fills in the desktop address and this pairing code.</h5></div>
+							<div class="offline-sync-copy-row"><label for="offlineSyncCode">Pairing code</label><input id="offlineSyncCode" readonly placeholder="Request a new code" /><button id="offlineSyncCopyCode" onclick="copyOfflineSyncValue('offlineSyncCode', this)">Copy code</button></div>
+							<details><summary>Certificate fingerprint to compare</summary><input id="offlineSyncFingerprint" readonly aria-label="Certificate SHA-256 fingerprint" /></details>
 							<button onclick="refreshOfflineSync('revoke')">Forget paired devices</button>
 						</div>
+						<details><summary>Advanced</summary>
+							<label for="offlineSyncPage">Webapp address</label>
+							<div class="offline-sync-copy-row"><input id="offlineSyncPage" type="url" placeholder="https://taratormusic.github.io/" /><button onclick="copyOfflineSyncValue('offlineSyncPage', this)">Copy</button></div>
+							<h5>Only change this to host the phone app somewhere else. Turn sharing off first.</h5>
+						</details>
 					</div>
 				</div>
 				<div id="settings-tab-recommendations" class="settings-tab-panel hidden">

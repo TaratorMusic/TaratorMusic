@@ -1,6 +1,6 @@
 (() => {
+	const DEFAULT_PAGE = "https://taratormusic.github.io/";
 	let busy = false;
-	let currentStatus = { enabled: false, addresses: [] };
 	window.addEventListener("phone-sync-status", event => showStatus(event.detail));
 
 	async function setSharing(enabled, page) {
@@ -10,53 +10,33 @@
 			binary = getAppFilePart("offline-sync", "binary");
 			if (!binary || getAppFile("offline-sync")?.state != "present") throw new Error("Phone sync binary is unavailable. Run npm run gobuild.");
 		}
-		return await window.desktopSync.set({ enabled, page, binary });
+		return await window.desktopSync.set({ enabled, page: page || DEFAULT_PAGE, binary });
 	}
 
 	function showStatus(status) {
-		currentStatus = status;
 		document.getElementById("offlineSyncToggle").checked = !!status.enabled;
-		document.getElementById("offlineSyncSharingTitle").textContent = status.local ? "Allow connections from this PC" : "Share library on home Wi-Fi";
 		document.getElementById("offlineSyncPage").readOnly = !!status.enabled;
-		document.getElementById("offlineSyncLocalPreset").disabled = !!status.enabled;
 		document.getElementById("offlineSyncDetails").hidden = !status.enabled;
-		let message = "Sharing is off. Enter your webapp address, then enable sharing above.";
+		let message = "Sharing is off. Turn it on to pair the phone app at taratormusic.github.io.";
+		const link = document.getElementById("offlineSyncLink");
+		const code = document.getElementById("offlineSyncCode");
+		const codeAvailable = !!status.enabled && !!status.code && !!status.link && new Date(status.expires).getTime() > Date.now();
+		link.value = codeAvailable ? status.link : "";
+		code.value = codeAvailable ? status.code : "";
+		document.getElementById("offlineSyncCopyLink").disabled = !codeAvailable;
+		document.getElementById("offlineSyncCopyCode").disabled = !codeAvailable;
+		document.getElementById("offlineSyncFingerprint").value = status.enabled ? status.fingerprint || "" : "";
 		if (status.enabled) {
-			message = `${status.local ? "Local PC testing is ready" : "Sharing is on"}. ${status.paired} paired device${status.paired == 1 ? "" : "s"}. Use the desktop address and pairing code below in the webapp.`;
-			const codeAvailable = !!status.code && new Date(status.expires).getTime() > Date.now();
-			document.getElementById("offlineSyncCode").value = codeAvailable ? status.code : "";
-			document.getElementById("offlineSyncCopyCode").disabled = !codeAvailable;
+			message = `Sharing is on. ${status.paired} paired device${status.paired == 1 ? "" : "s"}. Copy the pairing link to the phone app.`;
 			document.getElementById("offlineSyncCodeExpiry").textContent = codeAvailable ? "Valid until " + new Date(status.expires).toLocaleTimeString() + ". Each code can be used once." : "This code was used or expired. Press New pairing code.";
-			document.getElementById("offlineSyncFingerprint").value = status.fingerprint || "";
-			const network = document.getElementById("offlineSyncNetwork");
-			const addresses = status.addresses || [];
-			if (JSON.stringify([...network.options].map(option => option.value)) != JSON.stringify(addresses.map(address => address.server))) {
-				const selected = network.value;
-				network.replaceChildren();
-				for (const address of addresses) network.add(new Option(address.server, address.server));
-				if (addresses.some(address => address.server == selected)) network.value = selected;
-			}
-			document.getElementById("offlineSyncCopyAddress").disabled = !addresses.length;
-			if (!addresses.length) message = "Sharing is on, but no home Wi-Fi address was found. Connect to your home network, then press Refresh addresses.";
-			window.updateOfflineSyncAddress();
+			if (!status.link) message = "Sharing is on, but no home Wi-Fi address was found. Connect to your home network. This page updates automatically.";
+		} else {
+			document.getElementById("offlineSyncCodeExpiry").textContent = "";
 		}
 		if (status.error) message = "Sharing needs attention: " + status.error;
 		document.getElementById("offlineSyncInfo").textContent = message;
 		document.getElementById("offlineSyncInfo").dataset.state = status.error ? "error" : status.enabled ? "ready" : "off";
 	}
-
-	window.updateOfflineSyncAddress = () => {
-		const address = (currentStatus.addresses || []).find(item => item.server == document.getElementById("offlineSyncNetwork").value);
-		document.getElementById("offlineSyncCertificate").hidden = !address?.setup;
-		document.getElementById("offlineSyncSetup").value = address?.setup || "";
-	};
-
-	window.useLocalOfflineSync = () => {
-		if (!window.desktopSync.development || currentStatus.enabled) return;
-		document.getElementById("offlineSyncPage").value = "http://127.0.0.1:8080/";
-		document.getElementById("offlineSyncSharingTitle").textContent = "Allow connections from this PC";
-		document.getElementById("offlineSyncInfo").textContent = "Local address selected. Enable sharing above, then open http://127.0.0.1:8080/ in your browser on this PC.";
-	};
 
 	window.copyOfflineSyncValue = async (id, button) => {
 		const value = document.getElementById(id).value;
@@ -67,14 +47,13 @@
 			button.textContent = "Copied";
 			setTimeout(() => { button.textContent = label; }, 2000);
 		} catch (error) {
-			document.getElementById("offlineSyncInfo").textContent = "Could not copy. Select the address or code and copy it manually.";
+			document.getElementById("offlineSyncInfo").textContent = "Could not copy. Select the value and copy it manually.";
 			logChange("error", error.message);
 		}
 	};
 
 	window.initializeOfflineSync = async settings => {
-		document.getElementById("offlineSyncLocalTesting").hidden = !window.desktopSync.development;
-		document.getElementById("offlineSyncPage").value = settings.offlineSyncPage;
+		document.getElementById("offlineSyncPage").value = settings.offlineSyncPage || DEFAULT_PAGE;
 		showStatus({ enabled: false });
 		if (settings.offlineSyncEnabled == 1) {
 			try {
@@ -92,7 +71,8 @@
 		const toggle = document.getElementById("offlineSyncToggle");
 		toggle.disabled = true;
 		try {
-			const page = document.getElementById("offlineSyncPage").value.trim();
+			const page = document.getElementById("offlineSyncPage").value.trim() || DEFAULT_PAGE;
+			document.getElementById("offlineSyncPage").value = page;
 			const status = await setSharing(toggle.checked, page);
 			await callSqlite({ db: "settings", query: "UPDATE settings SET offlineSyncEnabled = ?, offlineSyncPage = ?", args: [status.enabled ? 1 : 0, page] });
 			showStatus(status);
