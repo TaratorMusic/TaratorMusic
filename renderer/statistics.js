@@ -50,6 +50,8 @@ async function renderStatistics() {
 
 		await loadStatsColumnPrefs();
 		await loadPieChartPrefs();
+		await loadJSFile("revamped");
+		if (window.revampedStats) await window.revampedStats.build(statisticsContent, timersTable, songsTable);
 		await createMostListenedSongBox();
 		await createPieCharts();
 		await daysHeatMap();

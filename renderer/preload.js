@@ -6,6 +6,8 @@ window.desktopSync = {
 	set: options => ipcRenderer.invoke("phone-sync-set", options),
 	command: command => ipcRenderer.invoke("phone-sync-command", command),
 	copy: text => ipcRenderer.invoke("write-clipboard", text),
+	recapPickFolder: defaultName => ipcRenderer.invoke("recap-pick-folder", defaultName),
+	recapCapture: details => ipcRenderer.invoke("recap-capture", details),
 };
 
 ipcRenderer.on("phone-sync-status", (_, status) => {

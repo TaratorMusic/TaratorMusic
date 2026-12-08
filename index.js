@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, ipcMain, clipboard } = require("electron");
+const { app, BrowserWindow, Menu, ipcMain, clipboard, dialog } = require("electron");
 const { autoUpdater } = require("electron-updater");
 const path = require("path");
 const fs = require("fs");
@@ -256,6 +256,36 @@ app.whenReady().then(() => {
 
 	ipcMain.handle("write-clipboard", (event, text) => {
 		clipboard.writeText(String(text ?? ""));
+	});
+
+	ipcMain.handle("recap-pick-folder", async (event, defaultName) => {
+		if (event.sender != mainWindow.webContents) throw new Error("Main window only");
+		const folderName = path.basename(String(defaultName || "tarator-recap"));
+		const result = await dialog.showOpenDialog(mainWindow, {
+			title: "Choose a folder for the recap slides",
+			defaultPath: path.join(app.getPath("pictures"), folderName),
+			buttonLabel: "Export here",
+			properties: ["openDirectory", "createDirectory"],
+		});
+		if (result.canceled || !result.filePaths.length) return null;
+		return result.filePaths[0];
+	});
+
+	ipcMain.handle("recap-capture", async (event, details) => {
+		if (event.sender != mainWindow.webContents) throw new Error("Main window only");
+		const rect = details?.rect;
+		const folder = details?.folder;
+		const fileName = path.basename(String(details?.fileName || ""));
+		if (!rect || !folder || !fileName) throw new Error("Missing recap capture details");
+		const image = await mainWindow.webContents.capturePage({
+			x: Math.max(0, Math.round(rect.x)),
+			y: Math.max(0, Math.round(rect.y)),
+			width: Math.max(1, Math.round(rect.width)),
+			height: Math.max(1, Math.round(rect.height)),
+		});
+		if (image.isEmpty()) throw new Error("Recap capture came back empty");
+		fs.writeFileSync(path.join(folder, fileName), image.toPNG());
+		return fileName;
 	});
 
 	ipcMain.handle("raise-window", () => {
