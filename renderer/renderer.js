@@ -855,6 +855,7 @@ async function searchYoutubeInMusics() {
 					.map(song => (song.song_url ? extractYoutubeVideoId(song.song_url) : null))
 					.filter(Boolean),
 			);
+			const notInterestedIds = new Set(notInterestedSongs.map(row => row.song_id));
 
 			container.innerHTML = "";
 
@@ -867,6 +868,8 @@ async function searchYoutubeInMusics() {
 					const songID = info.id;
 					const songLength = info.duration;
 					const thumbnailUrl = info.thumbnail ?? null;
+
+					if (notInterestedIds.has(songID)) continue;
 
 					await callSqlite({
 						db: "musics",
