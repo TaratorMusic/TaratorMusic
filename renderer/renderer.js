@@ -512,7 +512,7 @@ function applySettingsToUi(settingsRow) {
 }
 
 async function loadCaches() {
-	notInterestedSongs = await callSqlite({ db: "musics", query: "SELECT song_id FROM not_interested", fetch: true });
+	notInterestedSongs = await callSqlite({ db: "musics", query: "SELECT song_id, song_name FROM not_interested", fetch: true });
 
 	const [songsRows, streamsRows] = await Promise.all([
 		callSqlite({
@@ -904,7 +904,7 @@ async function searchYoutubeInMusics() {
 							args: [songID, videoTitle],
 							fetch: false,
 						});
-						notInterestedSongs.push({ song_id: songID });
+						notInterestedSongs.push({ song_id: songID, song_name: videoTitle });
 						continue;
 					}
 
@@ -1364,7 +1364,7 @@ async function refreshRecommendations() {
 					args: [songID, key],
 					fetch: false,
 				});
-				notInterestedSongs.push({ song_id: songID });
+				notInterestedSongs.push({ song_id: songID, song_name: key });
 				continue;
 			}
 
@@ -4073,11 +4073,12 @@ function bindUiEvents() {
 		if (notInterestedSongs.some(song => song.song_id === songId)) {
 			notInterestedSongs = notInterestedSongs.filter(song => song.song_id != songId);
 		} else {
-			notInterestedSongs.push({ song_id: songId });
+			const songName = document.getElementById("customiseSongName").value;
+			notInterestedSongs.push({ song_id: songId, song_name: songName });
 			callSqlite({
 				db: "musics",
 				query: "INSERT INTO not_interested (song_id, song_name) VALUES (?, ?)",
-				args: [songId, document.getElementById("customiseSongName").value],
+				args: [songId, songName],
 				fetch: false,
 			});
 		}

@@ -687,6 +687,10 @@ audio {
 	height: 4vh;
 }
 
+#settings-content #notInterestedSettingsList {
+	height: auto;
+}
+
 #linetimeBinaryTable,
 #linetimeBinaryTable *,
 #linetimeModelTable,

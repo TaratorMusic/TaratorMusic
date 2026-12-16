@@ -302,6 +302,90 @@ function applySettingsSearch() {
 	status.classList.toggle("hidden", !query);
 }
 
+function getNotInterestedSongName(row) {
+	if (row.song_name) return row.song_name;
+	const cached = songNameCache.get(row.song_id) || streamedSongsCache.get(row.song_id);
+	return cached?.song_name || row.song_id;
+}
+
+function renderNotInterestedSettings() {
+	const list = document.getElementById("notInterestedSettingsList");
+	if (!list) return;
+	list.innerHTML = "";
+
+	const rowsById = new Map();
+	for (const row of notInterestedSongs || []) {
+		if (!row?.song_id || rowsById.has(row.song_id)) continue;
+		rowsById.set(row.song_id, row);
+	}
+
+	const rows = [...rowsById.values()].sort((a, b) => getNotInterestedSongName(a).localeCompare(getNotInterestedSongName(b)));
+
+	if (rows.length == 0) {
+		const emptyCard = document.createElement("div");
+		emptyCard.className = "setting-card";
+		emptyCard.innerText = "No songs marked as not interested.";
+		list.appendChild(emptyCard);
+	} else {
+		for (const row of rows) {
+			const card = document.createElement("div");
+			card.className = "setting-card";
+			const flexRow = document.createElement("div");
+			flexRow.className = "settingsflexrow";
+
+			const title = document.createElement("h2");
+			title.innerText = getNotInterestedSongName(row);
+
+			const label = document.createElement("label");
+			label.className = "switch";
+			const checkbox = document.createElement("input");
+			checkbox.type = "checkbox";
+			checkbox.checked = true;
+			checkbox.addEventListener("change", () => toggleNotInterestedSetting(row.song_id, checkbox.checked));
+			const slider = document.createElement("span");
+			slider.className = "slider round";
+			label.appendChild(checkbox);
+			label.appendChild(slider);
+
+			flexRow.appendChild(title);
+			flexRow.appendChild(label);
+			card.appendChild(flexRow);
+			list.appendChild(card);
+		}
+	}
+
+	const searchInput = document.getElementById("settingsSearchInput");
+	if (searchInput?.value.trim()) applySettingsSearch();
+}
+
+async function toggleNotInterestedSetting(songId, isNotInterested) {
+	if (!notInterestedSongs) notInterestedSongs = [];
+
+	if (isNotInterested) {
+		if (!notInterestedSongs.some(song => song.song_id == songId)) {
+			const cached = songNameCache.get(songId) || streamedSongsCache.get(songId);
+			const songName = cached?.song_name || songId;
+			notInterestedSongs.push({ song_id: songId, song_name: songName });
+			await callSqlite({
+				db: "musics",
+				query: "INSERT INTO not_interested (song_id, song_name) VALUES (?, ?)",
+				args: [songId, songName],
+				fetch: false,
+			});
+		}
+	} else {
+		notInterestedSongs = notInterestedSongs.filter(song => song.song_id != songId);
+		await callSqlite({
+			db: "musics",
+			query: "DELETE FROM not_interested WHERE song_id = ?",
+			args: [songId],
+			fetch: false,
+		});
+	}
+
+	renderNotInterestedSettings();
+}
+
 function switchSettingsTab(name) {
 	document.querySelectorAll(".settings-tab-btn").forEach(btn => {
 		if (btn.dataset.settingsTab == name) btn.classList.add("active");
@@ -313,6 +397,7 @@ function switchSettingsTab(name) {
 	});
 	document.getElementById("settings-content").scrollTop = 0;
 	document.getElementById("settings-content").classList.toggle("packages-active", name == "packages");
+	if (name == "notinterested") renderNotInterestedSettings();
 }
 
 function switchPackageTab(name) {

@@ -485,7 +485,7 @@ async function showRecommendationsForSongs(songIds, emptyMessage, options = {}) 
 					args: [songID, key],
 					fetch: false,
 				});
-				notInterestedSongs.push({ song_id: songID });
+				notInterestedSongs.push({ song_id: songID, song_name: key });
 				continue;
 			}
 

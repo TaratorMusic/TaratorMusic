@@ -260,6 +260,7 @@
 					<button class="settings-tab-btn" data-settings-tab="discord" onclick="switchSettingsTab('discord')">Discord</button>
 					<button class="settings-tab-btn" data-settings-tab="songinfo" onclick="switchSettingsTab('songinfo')">Song Info</button>
 					<button class="settings-tab-btn" data-settings-tab="library" onclick="switchSettingsTab('library')">Library</button>
+					<button class="settings-tab-btn" data-settings-tab="notinterested" onclick="switchSettingsTab('notinterested')">Not Interested</button>
 					<button class="settings-tab-btn" data-settings-tab="phonesync" onclick="switchSettingsTab('phonesync')">Phone sync</button>
 					<button class="settings-tab-btn" data-settings-tab="recommendations" onclick="switchSettingsTab('recommendations')">Recommendations</button>
 					<button class="settings-tab-btn" data-settings-tab="pip" onclick="switchSettingsTab('pip')">PiP</button>
@@ -426,6 +427,13 @@
 					</div>
 					<h5>You can use your old database to redownload all the songs back.</h5>
 					</div>
+				</div>
+				<div id="settings-tab-notinterested" class="settings-tab-panel hidden">
+					<h1 class="settings-title">Not Interested</h1>
+					<div class="setting-card">
+					<h5>Songs marked as not interested are hidden from YouTube search and recommendations. Toggle a song to make it interested again.</h5>
+					</div>
+					<div id="notInterestedSettingsList"></div>
 				</div>
 				<div id="settings-tab-phonesync" class="settings-tab-panel hidden">
 					<h1 class="settings-title">Offline phone sync</h1>
