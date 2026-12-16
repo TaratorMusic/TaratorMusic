@@ -836,13 +836,26 @@ async function searchYoutubeInMusics() {
 		container.innerHTML = "Loading...";
 		const searchedThing = document.getElementById("music-search").value;
 		const goal = Number(document.getElementById("musicSearchInputAmount").value);
+		const target = Number.isFinite(goal) && goal > 0 ? Math.floor(goal) : 20;
 
 		(async () => {
 			streamedSongsHtmlMap = new Map();
-			let items;
+			const existingSongUrls = new Set(
+				Array.from(songNameCache.values())
+					.map(song => (song.song_url ? extractYoutubeVideoId(song.song_url) : null))
+					.filter(Boolean),
+			);
+			const notInterestedIds = new Set(notInterestedSongs.map(row => row.song_id));
+			let items = [];
+			let requested = target;
 			try {
 				const searchYouTube = require(path.join(appFilesFolder, "renderer", "ytsr"));
-				items = await searchYouTube(searchedThing, goal);
+				while (true) {
+					items = await searchYouTube(searchedThing, requested);
+					const usable = items.filter(info => !notInterestedIds.has(info.id) && !existingSongUrls.has(info.id)).length;
+					if (usable >= target || items.length < requested || requested >= 100) break;
+					requested = Math.min(requested * 2, 100);
+				}
 			} catch (error) {
 				const message = error?.message ?? String(error);
 				logChange("error", message);
@@ -850,16 +863,11 @@ async function searchYoutubeInMusics() {
 				await alertModal(message);
 				return;
 			}
-			const existingSongUrls = new Set(
-				Array.from(songNameCache.values())
-					.map(song => (song.song_url ? extractYoutubeVideoId(song.song_url) : null))
-					.filter(Boolean),
-			);
-			const notInterestedIds = new Set(notInterestedSongs.map(row => row.song_id));
 
 			container.innerHTML = "";
 
 			let errorShown = false;
+			let shown = 0;
 
 			for (let i = 0; i < items.length; i++) {
 				try {
@@ -919,6 +927,8 @@ async function searchYoutubeInMusics() {
 						return;
 					}
 					setupLazyBackgrounds();
+					shown++;
+					if (shown >= target) break;
 				} catch (error) {
 					const message = error?.message ?? String(error);
 					logChange("error", message);
